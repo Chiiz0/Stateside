@@ -9,6 +9,7 @@ import app.stateside.env.data.UserPrefsRepository
 import app.stateside.env.model.CoreSuiteApp
 import app.stateside.env.model.TimezoneMode
 import app.stateside.env.model.UsCarrierPreset
+import app.stateside.env.model.UsTimezonePreset
 import app.stateside.env.timezone.CompanionTzSessionState
 import app.stateside.env.timezone.CompanionTimezoneService
 import org.lsposed.hiddenapibypass.HiddenApiBypass
@@ -17,7 +18,7 @@ import org.lsposed.hiddenapibypass.HiddenApiBypass
  * 美境（Stateside）单进程一体化特权批处理入口：
  * 运行在 app.stateside.env 自身进程 UID 下，借用 UiAutomation.adoptShellPermissionIdentity() 一次性完成：
  * 1. 双卡美国运营商 (US) 覆盖与读回核验；
- * 2. TikTok、X、Claude、ChatGPT 及扩展应用组强制设为美国英语 en-US；
+ * 2. TikTok、X、Claude、Claude Duet、ChatGPT、Muse 及扩展应用组设为美国英语 en-US（并还原已取消勾选的应用）；
  * 3. 美区全局时区或单应用动态伴随时区切换与原时区归位。
  */
 class StatesideEnvInstrumentation : Instrumentation() {
@@ -44,12 +45,19 @@ class StatesideEnvInstrumentation : Instrumentation() {
         val explicitZoneArg = arguments.getString("tz_id")?.takeIf { it.isNotBlank() }
         val repo = UserPrefsRepository(ctx)
         val savedSettings = repo.settings.value
-        val targetPkgs = arguments.getString("target_pkgs")
-            ?.split(',')
-            ?.map { it.trim() }
-            ?.filter { it.isNotEmpty() }
-            .orEmpty()
-            .ifEmpty { CoreSuiteApp.ALL_BUILTIN_PACKAGES.toList() }
+        val rawTargetArg = arguments.getString("target_pkgs")
+        val targetPkgs = when {
+            rawTargetArg == TOKEN_EMPTY_TARGET_PKGS -> emptyList()
+            !rawTargetArg.isNullOrBlank() -> rawTargetArg
+                .split(',')
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+            action == PrivilegedAction.RESTORE_CN_DEFAULT ->
+                (CoreSuiteApp.ALL_BUILTIN_PACKAGES +
+                    savedSettings.extraEnglishPackages +
+                    savedSettings.confirmedEnglishPackages).distinct()
+            else -> savedSettings.effectiveEnglishPackages()
+        }
 
         var uiAutomation: UiAutomation? = null
         val report = try {
@@ -79,6 +87,16 @@ class StatesideEnvInstrumentation : Instrumentation() {
                         candidatePackages = targetPkgs,
                         forceStopAfterApply = true
                     )
+                    val staleConfirmedPkgs = (savedSettings.confirmedEnglishPackages - targetPkgs.toSet())
+                        .filter { it.isNotBlank() }
+                    val resetDeselectedPkgs = if (staleConfirmedPkgs.isNotEmpty()) {
+                        AppEnglishLocaleEngine.resetPackagesToSystemDefault(
+                            context = ctx,
+                            candidatePackages = staleConfirmedPkgs
+                        )
+                    } else {
+                        emptyList()
+                    }
 
                     val tzTail = when {
                         explicitZoneArg != null -> {
@@ -106,10 +124,15 @@ class StatesideEnvInstrumentation : Instrumentation() {
                     val carrierSummary = simResults.joinToString(" / ") {
                         "卡${it.slotIndex + 1}:${it.currentCarrierName}"
                     }
+                    val resetTail = if (resetDeselectedPkgs.isNotEmpty()) {
+                        "，已还原 ${resetDeselectedPkgs.size} 款已停用应用"
+                    } else {
+                        ""
+                    }
                     val summary = when {
-                        hasNoSim -> "无插卡模式就绪，已将 ${updatedPkgs.size} 款应用锁定为美式英语$tzTail"
+                        hasNoSim -> "无插卡模式就绪，已将 ${updatedPkgs.size} 款应用锁定为美式英语$resetTail$tzTail"
                         allSimsOk -> {
-                            "已将 ${simResults.size} 张电话卡设为美国区域 ($carrierSummary)，驱动 ${updatedPkgs.size} 款英语应用$tzTail"
+                            "已将 ${simResults.size} 张电话卡设为美国区域 ($carrierSummary)，驱动 ${updatedPkgs.size} 款英语应用$resetTail$tzTail"
                         }
                         else -> "部分卡槽覆盖未通过：$firstError"
                     }
@@ -119,6 +142,7 @@ class StatesideEnvInstrumentation : Instrumentation() {
                         overallSuccess = hasNoSim || allSimsOk,
                         simOutcomes = simResults,
                         updatedEnglishPackages = updatedPkgs,
+                        resetDefaultPackages = resetDeselectedPkgs,
                         summaryText = summary,
                         errorMessage = if (hasNoSim || allSimsOk) "" else firstError
                     )
@@ -141,6 +165,7 @@ class StatesideEnvInstrumentation : Instrumentation() {
                         overallSuccess = ok,
                         simOutcomes = simResults,
                         updatedEnglishPackages = resetPkgs,
+                        resetDefaultPackages = resetPkgs,
                         summaryText = "已恢复电话卡真实归属地、原机时区，并将 ${resetPkgs.size} 款应用还原为跟随系统中文",
                         errorMessage = firstErr
                     )
@@ -148,6 +173,10 @@ class StatesideEnvInstrumentation : Instrumentation() {
 
                 PrivilegedAction.SWITCH_US_TIMEZONE -> {
                     val zoneToApply = explicitZoneArg ?: savedSettings.selectedUsTimezone.zoneId
+                    val matchedPreset = UsTimezonePreset.entries.firstOrNull {
+                        it.zoneId.equals(zoneToApply, ignoreCase = true)
+                    }
+                    val zoneDisplay = matchedPreset?.chipLabel ?: zoneToApply
                     val tzRes = TimezoneOverrideEngine.applyUsTimezone(ctx, repo, zoneToApply)
                     EnvExecutionReport(
                         action = action,
@@ -155,7 +184,7 @@ class StatesideEnvInstrumentation : Instrumentation() {
                         simOutcomes = emptyList(),
                         updatedEnglishPackages = emptyList(),
                         summaryText = if (tzRes.success) {
-                            "系统时区已切换至 ${savedSettings.selectedUsTimezone.chipLabel}"
+                            "系统时区已切换至 $zoneDisplay"
                         } else {
                             "切换美区时区失败"
                         },
@@ -196,7 +225,10 @@ class StatesideEnvInstrumentation : Instrumentation() {
         if (report.overallSuccess) {
             runCatching {
                 when (action) {
-                    PrivilegedAction.APPLY_US_ENV -> repo.recordAppliedSuccess(report.updatedEnglishPackages)
+                    PrivilegedAction.APPLY_US_ENV -> repo.recordAppliedSuccess(
+                        updatedEnglishPackages = report.updatedEnglishPackages,
+                        resetDefaultPackages = report.resetDefaultPackages
+                    )
                     PrivilegedAction.RESTORE_CN_DEFAULT -> repo.recordRestoredDefault()
                     PrivilegedAction.SWITCH_US_TIMEZONE,
                     PrivilegedAction.RESTORE_HOME_TIMEZONE -> Unit
@@ -228,5 +260,9 @@ class StatesideEnvInstrumentation : Instrumentation() {
             field.isAccessible = true
             field.set(this, null)
         }
+    }
+
+    companion object {
+        const val TOKEN_EMPTY_TARGET_PKGS = "__NONE__"
     }
 }

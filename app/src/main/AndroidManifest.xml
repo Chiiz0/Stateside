@@ -24,7 +24,7 @@
     <!-- 开机（含解锁前 Direct Boot 阶段）自动重连无线调试并静默补写美区运营商配置 -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
-    <!-- 自动识别 TikTok、X、Claude、ChatGPT（含双开分身）并允许自由添加其他英语应用 -->
+    <!-- 自动识别 TikTok、X、Claude、Claude Duet、ChatGPT、Muse（含双开分身）并允许自由添加其他英语应用 -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
     <!-- 创建桌面「美境安全启动」快捷方式 -->

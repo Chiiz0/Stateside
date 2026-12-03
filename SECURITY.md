@@ -12,8 +12,9 @@
 | `ACCESS_WIFI_STATE` / `CHANGE_WIFI_MULTICAST_STATE` / `ACCESS_NETWORK_STATE` | 本机 mDNS（`_adb-tls-pairing._tcp` / `_adb-tls-connect._tcp`）端口发现与开机 Wi-Fi 就绪自愈触发 | 否 |
 | `ACCESS_LOCAL_NETWORK` | Android 17 (API 37) 本地网络保护前向兼容声明 | 否 |
 | `READ_PHONE_STATE` | 在本机界面展示卡 1 / 卡 2 物理归属地与当前对外上报的国家码（`US` / `CN`），以及桌面快捷方式启动前毫秒级防漏改核验 | 否（不读取手机号、通话记录或短信） |
-| `QUERY_ALL_PACKAGES` | 识别手机内是否已安装 TikTok、X、Claude、ChatGPT 并在扩展应用抽屉展示用户安装的应用列表 | 否 |
-| `POST_NOTIFICATIONS` / `FOREGROUND_SERVICE_SPECIAL_USE` | 首次激活时在系统设置页面提供下拉通知栏直接输入 6 位无线调试配对码的能力 | 否 |
+| `QUERY_ALL_PACKAGES` | 识别手机内是否已安装 TikTok、X、Claude、Claude Duet、ChatGPT、Muse 等核心应用并在扩展应用抽屉展示用户安装的应用列表 | 否 |
+| `PACKAGE_USAGE_STATS` | 仅在用户启用方案二「动态伴随时区」时，在本地检测目标应用是否已退出前台以便自动归位原机时区（由本机特权通道静默授权，平时不驻留） | 否（绝不记录或上传任何使用历史） |
+| `POST_NOTIFICATIONS` / `FOREGROUND_SERVICE_SPECIAL_USE` | 首次激活时在系统设置页面提供下拉通知栏直接输入 6 位无线调试配对码及伴随时区归位通知的能力 | 否 |
 | `RECEIVE_BOOT_COMPLETED` | 手机重启连上授权 Wi-Fi 后自动静默补写内存态美区运营商配置 | 否 |
 
 您可以在构建产物或源码中随时通过以下命令自行审计（除标准 XML 命名空间与开源协议链接外，无任何远程服务器端点）：

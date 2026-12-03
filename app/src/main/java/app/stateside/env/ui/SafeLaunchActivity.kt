@@ -41,6 +41,7 @@ import app.stateside.env.shortcut.AppLaunchGuardHelper
 import app.stateside.env.timezone.CompanionTimezoneService
 import app.stateside.env.ui.components.StatesideBrandEmblem
 import app.stateside.env.ui.theme.StatesideTheme
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
@@ -50,41 +51,17 @@ import kotlinx.coroutines.launch
  */
 class SafeLaunchActivity : ComponentActivity() {
 
+    private var activeTargetTitle by mutableStateOf("目标应用")
     private var statusMessage by mutableStateOf("正在快速核验美境状态…")
     private var errorReason by mutableStateOf<String?>(null)
+    private var launchJob: Job? = null
 
     @OptIn(ExperimentalLayoutApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         val savedPrefs = (application as StatesideApp).prefs.settings.value
-        val targetPkg = intent?.getStringExtra(AppLaunchGuardHelper.EXTRA_TARGET_PKG)
-            ?.takeIf { it.isNotBlank() }
-            ?: CoreSuiteApp.entries.firstNotNullOfOrNull {
-                AppLaunchGuardHelper.resolveInstalledPackage(this, it)
-            }
-
-        val targetTitle = intent?.getStringExtra(AppLaunchGuardHelper.EXTRA_TARGET_TITLE)
-            ?.takeIf { it.isNotBlank() }
-            ?: "目标应用"
-
-        val needsCompanionTz = !targetPkg.isNullOrBlank() &&
-            savedPrefs.shouldSwitchCompanionTimezoneOnLaunch(targetPkg)
-
-        if (AppLaunchGuardHelper.isStatesideReadyForFastLaunch(this, targetPkg)) {
-            if (needsCompanionTz) {
-                CompanionTimezoneService.startSession(
-                    context = applicationContext,
-                    targetPackage = targetPkg,
-                    appTitle = targetTitle,
-                    zoneLabel = savedPrefs.selectedUsTimezone.cityLabel
-                )
-            }
-            val launched = targetPkg != null && AppLaunchGuardHelper.launchPackageDirectly(this, targetPkg)
-            if (!launched) {
-                startActivity(Intent(this, MainActivity::class.java))
-            }
-            finish()
+        if (tryFastLaunchOrScheduleSync(intent)) {
             return
         }
 
@@ -112,7 +89,7 @@ class SafeLaunchActivity : ComponentActivity() {
                                 StatesideBrandEmblem(size = 32.dp, isActive = false)
                                 Spacer(Modifier.width(10.dp))
                                 Text(
-                                    text = "美境安全启动 · $targetTitle",
+                                    text = "美境安全启动 · $activeTargetTitle",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -170,8 +147,58 @@ class SafeLaunchActivity : ComponentActivity() {
                 }
             }
         }
+    }
 
-        lifecycleScope.launch {
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        tryFastLaunchOrScheduleSync(intent)
+    }
+
+    /**
+     * 返回 true 表示已毫秒级放行并调用 finish()，无需渲染透明等待卡片。
+     */
+    private fun tryFastLaunchOrScheduleSync(incomingIntent: Intent?): Boolean {
+        launchJob?.cancel()
+        val appInstance = application as StatesideApp
+        appInstance.prefs.reload()
+        val savedPrefs = appInstance.prefs.settings.value
+
+        val targetPkg = incomingIntent?.getStringExtra(AppLaunchGuardHelper.EXTRA_TARGET_PKG)
+            ?.takeIf { it.isNotBlank() }
+            ?: CoreSuiteApp.entries.firstNotNullOfOrNull {
+                AppLaunchGuardHelper.resolveInstalledPackage(this, it)
+            }
+
+        val targetTitle = incomingIntent?.getStringExtra(AppLaunchGuardHelper.EXTRA_TARGET_TITLE)
+            ?.takeIf { it.isNotBlank() }
+            ?: "目标应用"
+
+        activeTargetTitle = targetTitle
+        errorReason = null
+        statusMessage = "正在快速核验美境状态…"
+
+        val needsCompanionTz = !targetPkg.isNullOrBlank() &&
+            savedPrefs.shouldSwitchCompanionTimezoneOnLaunch(targetPkg)
+
+        if (AppLaunchGuardHelper.isStatesideReadyForFastLaunch(this, targetPkg)) {
+            if (needsCompanionTz) {
+                CompanionTimezoneService.startSession(
+                    context = applicationContext,
+                    targetPackage = targetPkg,
+                    appTitle = targetTitle,
+                    zoneLabel = savedPrefs.selectedUsTimezone.cityLabel
+                )
+            }
+            val launched = targetPkg != null && AppLaunchGuardHelper.launchPackageDirectly(this, targetPkg)
+            if (!launched) {
+                startActivity(Intent(this, MainActivity::class.java))
+            }
+            finish()
+            return true
+        }
+
+        launchJob = lifecycleScope.launch {
             val baseEnvReadyWithoutCompanion = AppLaunchGuardHelper.isStatesideReadyForFastLaunch(
                 this@SafeLaunchActivity,
                 targetPackage = null
@@ -210,5 +237,6 @@ class SafeLaunchActivity : ComponentActivity() {
                 errorReason = "未能自动完成 $targetTitle 启动前美境同步：${result.exceptionOrNull()?.message ?: "无线调试未开启"}。"
             }
         }
+        return false
     }
 }

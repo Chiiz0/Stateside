@@ -67,15 +67,11 @@ sequenceDiagram
 
 ---
 
-## 3. 两步干净还原国内电话卡状态机
+## 3. 无损还原国内电话卡与空白 `EF_SPN` 脉冲修复机制
 
-当用户点击「一键恢复国内默认状态」时，若仅简单调用 `overrideConfig(subId, null, false)`：
-1. `SubscriptionManagerService` 在部分版本中不会立即重算内存中的 `countryIso`；
-2. 许多国内移动/联通/电信 USIM 卡芯片内的 `EF_SPN` 字段为空白，若此前更新过 `gsm.sim.operator.alpha`，直接清空会导致运营商显示名依旧残留为 `T-Mobile`。
-
-美境采用严格的两步闭环还原（`SimRegionOverrideEngine.restoreAllSimsToRealCountry`）：
-1. **第一步（真实归属地写回与异步轮询）**：读取硬件只读的 `TelephonyManager.getSimOperator()`（如 `46000`），通过 `MccIsoResolver` 反推真实国家码（`cn`）与真实运营商名（`中国移动`），显式写入一次 `overrideConfig` 并轮询等待异步 `Phone` Handler 将 `simCountryIso` 与 `simOperatorName` 刷新到位；
-2. **第二步（彻底移除会话覆盖层）**：再次调用 `overrideConfig(subId, null, false)` 释放全部覆盖键值，使系统完全回归原生出厂策略。
+当用户点击「一键恢复国内默认状态」时（`SimRegionOverrideEngine.restoreAllSimsToRealCountry`）：
+1. **第一步（原生配置与 5G 显标归位）**：先调用 `clearOperatorBrandOverride` 清理 `UiccProfile` 潜在品牌缓存，再直接执行 `overrideConfig(subId, null, false)` 清空全部会话覆盖项（含 `EF_PNN`、NITZ 开关与国家码），轮询等待 `TelephonyManager.getSimCountryIso()` 自然恢复为硬件只读 `getSimOperator()`（如 `46000`）对应的真实国家码（`cn`）；
+2. **第二步（空白 `EF_SPN` 卡残留名称脉冲修复）**：部分国内 USIM 卡芯片内的 `EF_SPN` 字段为空白，若清空覆盖层后实时读取 `SubscriptionInfo.carrierName` 仍残留旧的自定义显标（如 `T-Mobile` 或 `X`），引擎自动基于 `MccIsoResolver` 注入一次真实运营商名脉冲覆盖并再次以 `null` 释放覆盖层，确保系统 100% 回归原生出厂状态。
 
 ---
 
@@ -107,3 +103,11 @@ sequenceDiagram
 美境支持两种精细化策略：
 - **默认无痕模式（`US_KEEP_CARRIER`）**：仅写入 `sim_country_iso_override_string = "us"`，确保海外与 AI 应用识别为美区卡的同时，100% 保留状态栏原生运营商或尊享显标；
 - **全局 / 分卡自定义显示模式（如单独将卡 1 设为 `X`）**：在 `CarrierConfig` 会话层协同注入 `pnn_override_string_array`（3GPP `EF_PNN` 首选网络全称/简称，在 AOSP `CDNR.getCarrierDisplayNameFromEf()` 中优先级高于 `ServiceState.getOperatorAlpha()`）、清空 `opl_override_opl_string_array`、绑定当前注册 `ehplmn_override_string_array` + `force_home_network_bool = true`、设定单一显示位掩码 `spn_display_condition_override_int = 1` 并关闭 `config_carrier_support_nitz = false`，从而在不触碰基带分区的纯内存层干净接管状态栏与控制中心运营商文案。
+
+---
+
+## 7. 双模美区时区引擎与单应用动态伴随守护
+
+部分风控严格的应用除了读取零权限的 `TelephonyManager.getSimCountryIso()` 外，还会交叉比对系统当前时区（`TimeZone.getDefault().id`）。美境提供无侵扰的双模机制：
+1. **基线快照与防 NITZ 反写**：`TimezoneOverrideEngine` 在切入美区时区前自动快照用户原始非美区时区（如 `Asia/Shanghai`）及 `Settings.Global.AUTO_TIME_ZONE` 开关，随后先将 `AUTO_TIME_ZONE` 置 `0` 阻断基站 NITZ 自动纠偏，再通过 `AlarmManager.setTimeZone()` 切换并轮询 `persist.sys.timezone` 生效。
+2. **方案二「随开随切 · 退出即还」（`CompanionTimezoneService`）**：特权通道自动为自身 UID 授予 `OPSTR_GET_USAGE_STATS` AppOp（无需打扰用户进系统深层授权），仅在目标应用拉起期间启动轻量前台监测（内置已启用输入法包名、权限控制器及冷启动过渡窗口过滤），一旦感知退回桌面或息屏即自动归位原时区并销毁服务，同时具备杀后台/意外重启残留态检测与开机兜底归位保护。

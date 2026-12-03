@@ -162,7 +162,7 @@ enum class UsCarrierPreset(
 
 /**
  * 开箱默认自动勾选的「美境核心英语应用组」：
- * 涵盖 TikTok、X、Claude、ChatGPT 四大高频海外与 AI 工具，
+ * 涵盖 TikTok、X、Claude、Claude Duet、ChatGPT、Muse 六大高频海外社交与 AI 工具，
  * 安装后无需用户在几百个系统应用里翻找，默认全部勾选并驱动为纯正美式英语（en-US），同时支持按需单独取消。
  */
 enum class CoreSuiteApp(
@@ -193,11 +193,23 @@ enum class CoreSuiteApp(
         roleDesc = "Anthropic AI · 美区卡环境与英文原生交互",
         packageNames = listOf("com.anthropic.claude")
     ),
+    CLAUDE_DUET(
+        id = "suite_claude_duet",
+        title = "Claude Duet",
+        roleDesc = "Anthropic 主动智能体 · 解锁美区预览限制与原生英语",
+        packageNames = listOf("com.anthropic.aibo")
+    ),
     CHATGPT(
         id = "suite_chatgpt",
         title = "ChatGPT",
         roleDesc = "OpenAI 助手 · 美区卡环境与英文原生交互",
         packageNames = listOf("com.openai.chatgpt")
+    ),
+    MUSE(
+        id = "suite_muse",
+        title = "Muse",
+        roleDesc = "Meta 个人 AI 智能体 · 解除国内手机卡锁区并设为美式英语",
+        packageNames = listOf("com.facebook.aura")
     );
 
     companion object {
@@ -211,7 +223,7 @@ object StatesideDefaults {
 
     /**
      * 计算当前应当被驱动为美式英语（en-US）的全部目标包名：
-     * 默认启用的核心应用组（排除用户手动关掉的项） + 用户从抽屉额外添加的其他应用。
+     * 默认启用的核心应用组（排除用户手动关掉的项） + 用户从抽屉额外添加的其他应用（自动剔除已升级为内置核心的包名）。
      */
     fun buildTargetEnglishPackages(
         disabledSuiteIds: Set<String>,
@@ -220,7 +232,10 @@ object StatesideDefaults {
         val suitePkgs = CoreSuiteApp.entries
             .filter { it.id !in disabledSuiteIds }
             .flatMap { it.packageNames }
-        return (suitePkgs + extraPackages)
+        val nonBuiltinExtras = extraPackages
+            .map { it.trim() }
+            .filter { it !in CoreSuiteApp.ALL_BUILTIN_PACKAGES }
+        return (suitePkgs + nonBuiltinExtras)
             .map { it.trim() }
             .filter { it.isNotEmpty() && isValidPackageName(it) }
             .distinct()
@@ -228,12 +243,15 @@ object StatesideDefaults {
 
     fun isValidPackageName(pkg: String): Boolean =
         pkg.length in 3..180 && pkg.all { it.isLetterOrDigit() || it == '.' || it == '_' }
+
+    fun isValidTimezoneId(zoneId: String): Boolean =
+        zoneId.length in 2..64 && zoneId.all { it.isLetterOrDigit() || it == '/' || it == '_' || it == '-' || it == '+' }
 }
 
 /**
  * 解析通知栏或向导输入的无线调试配对信息：
  * - 普通家庭 Wi-Fi（mDNS 已自动捕获端口）：直接输入 `123456`
- * - 校园网 AP 隔离 / 严格 VPN 拦截组播时：支持输入 `38941 123456` 或 `192.168.1.8:38941 123456`
+ * - 校园网 AP 隔离 / 严格 VPN 拦截组播时：支持输入 `38941 123456`、`192.168.1.8:38941 123456` 或 `[fe80::1]:38941 123456`
  */
 data class ParsedPairingInput(
     val port: Int,
@@ -241,17 +259,23 @@ data class ParsedPairingInput(
 )
 
 object PairingInputParser {
-    private val ipv4WithPortRegex = Regex("""(?:\d{1,3}\.){3}\d{1,3}:(\d{2,5})""")
+    private val hostWithPortRegex = Regex("""(?:\[[0-9a-fA-F:.]+(?:%[a-zA-Z0-9_.-]+)?]|(?:\d{1,3}\.){3}\d{1,3}):(\d{2,5})""")
     private val numberTokensRegex = Regex("""\d+""")
+
+    private fun parseValidPortToken(token: String): Int? {
+        if (token.length !in 4..5 || token.startsWith("0")) return null
+        val port = token.toIntOrNull() ?: return null
+        return port.takeIf { it in 1024..65535 }
+    }
 
     fun parse(rawInput: String, fallbackPort: Int): ParsedPairingInput? {
         val trimmed = rawInput.trim()
         if (trimmed.isEmpty()) return null
 
-        val ipPortMatch = ipv4WithPortRegex.find(trimmed)
-        if (ipPortMatch != null) {
-            val port = ipPortMatch.groupValues[1].toIntOrNull() ?: 0
-            val remainder = trimmed.removeRange(ipPortMatch.range)
+        val hostPortMatch = hostWithPortRegex.find(trimmed)
+        if (hostPortMatch != null) {
+            val port = hostPortMatch.groupValues[1].toIntOrNull() ?: 0
+            val remainder = trimmed.removeRange(hostPortMatch.range)
             val code = numberTokensRegex.findAll(remainder)
                 .map { it.value }
                 .firstOrNull { it.length == 6 }
@@ -262,12 +286,12 @@ object PairingInputParser {
 
         val tokens = numberTokensRegex.findAll(trimmed).map { it.value }.toList()
         if (tokens.size >= 2) {
-            val firstAsPort = tokens[0].toIntOrNull()
-            if (firstAsPort != null && firstAsPort in 1024..65535 && tokens[1].length == 6) {
+            val firstAsPort = parseValidPortToken(tokens[0])
+            if (firstAsPort != null && tokens[1].length == 6) {
                 return ParsedPairingInput(port = firstAsPort, sixDigitCode = tokens[1])
             }
-            val secondAsPort = tokens[1].toIntOrNull()
-            if (tokens[0].length == 6 && secondAsPort != null && secondAsPort in 1024..65535) {
+            val secondAsPort = parseValidPortToken(tokens[1])
+            if (tokens[0].length == 6 && secondAsPort != null) {
                 return ParsedPairingInput(port = secondAsPort, sixDigitCode = tokens[0])
             }
         }

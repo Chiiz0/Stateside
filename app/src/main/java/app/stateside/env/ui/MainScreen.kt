@@ -236,7 +236,7 @@ fun MainScreen(
                                     icon = {
                                         TabBadgeIcon(
                                             tab = tab,
-                                            pendingCount = state.unconfirmedEnglishAppsCount
+                                            pendingCount = state.pendingLocaleSyncCount
                                         )
                                     },
                                     label = {

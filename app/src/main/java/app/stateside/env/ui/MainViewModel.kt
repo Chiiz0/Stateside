@@ -167,6 +167,21 @@ data class MainUiState(
     val unconfirmedEnglishAppsCount: Int
         get() = (installedTargetEnglishAppsCount - confirmedEnglishAppsCount).coerceAtLeast(0)
 
+    val pendingResetEnglishAppsCount: Int
+        get() {
+            val activeTargets = userSettings.effectiveEnglishPackages().toSet()
+            return (userSettings.confirmedEnglishPackages - activeTargets).size
+        }
+
+    val pendingLocaleSyncCount: Int
+        get() = unconfirmedEnglishAppsCount + pendingResetEnglishAppsCount
+
+    val hasOrphanedUsTimezone: Boolean
+        get() = companionSession is CompanionTzSessionState.Idle &&
+            userSettings.isTimezoneOverridden &&
+            userSettings.timezoneMode != TimezoneMode.GLOBAL_US &&
+            telemetry.isUsTimezone
+
     val enabledCompanionAppsCount: Int
         get() {
             val coreComp = coreSuiteItems.count { it.isCompanionTzEnabled }

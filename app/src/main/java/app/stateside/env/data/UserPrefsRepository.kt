@@ -111,7 +111,15 @@ class UserPrefsRepository(context: Context) {
         val tzOverridden = prefs.getBoolean(KEY_TZ_OVERRIDDEN, false)
 
         val disabledSet = prefs.getStringSet(KEY_DISABLED_SUITE_IDS, emptySet())?.toSet() ?: emptySet()
-        val extraSet = prefs.getStringSet(KEY_EXTRA_ENGLISH_PKGS, emptySet())?.toSet() ?: emptySet()
+        val rawExtraSet = prefs.getStringSet(KEY_EXTRA_ENGLISH_PKGS, emptySet())?.toSet() ?: emptySet()
+        // 升级迁移去重：若旧版用户曾手动将 Muse / Claude Duet 等后续纳入内置核心的应用加进扩展列表，自动清理避免双倍展示与计数
+        val extraSet = rawExtraSet
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && it !in CoreSuiteApp.ALL_BUILTIN_PACKAGES }
+            .toSet()
+        if (extraSet.size != rawExtraSet.size) {
+            prefs.edit().putStringSet(KEY_EXTRA_ENGLISH_PKGS, extraSet).apply()
+        }
         val confirmedSet = prefs.getStringSet(KEY_CONFIRMED_ENGLISH_PKGS, emptySet())?.toSet() ?: emptySet()
         val lastAppliedTs = prefs.getLong(KEY_LAST_APPLIED_TS, 0L)
         val themeId = prefs.getString(KEY_THEME_MODE, AppThemeMode.SYSTEM.id)
@@ -271,17 +279,25 @@ class UserPrefsRepository(context: Context) {
     }
 
     fun toggleExtraEnglishPackage(packageName: String) {
+        val clean = packageName.trim()
+        if (clean.isEmpty() || clean in CoreSuiteApp.ALL_BUILTIN_PACKAGES) return
         val current = _settings.value.extraEnglishPackages.toMutableSet()
-        if (!current.add(packageName)) {
-            current.remove(packageName)
+        if (!current.add(clean)) {
+            current.remove(clean)
         }
         prefs.edit().putStringSet(KEY_EXTRA_ENGLISH_PKGS, current).apply()
         _settings.value = load()
     }
 
-    fun recordAppliedSuccess(updatedEnglishPackages: Collection<String> = emptyList()) {
+    fun recordAppliedSuccess(
+        updatedEnglishPackages: Collection<String> = emptyList(),
+        resetDefaultPackages: Collection<String> = emptyList()
+    ) {
         val bootCount = readCurrentBootCount(appContext)
-        val mergedConfirmed = (_settings.value.confirmedEnglishPackages + updatedEnglishPackages).toSet()
+        val activeTargets = _settings.value.effectiveEnglishPackages().toSet()
+        val mergedConfirmed = (_settings.value.confirmedEnglishPackages + updatedEnglishPackages)
+            .filter { it in activeTargets && it !in resetDefaultPackages.toSet() }
+            .toSet()
         prefs.edit()
             .putBoolean(KEY_STATESIDE_DESIRED, true)
             .putInt(KEY_APPLIED_BOOT_COUNT, bootCount)

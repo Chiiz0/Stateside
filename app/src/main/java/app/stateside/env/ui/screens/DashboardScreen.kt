@@ -76,9 +76,50 @@ fun DashboardScreen(
     onOpenEnvironmentInspector: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        // 若方案二「动态伴随时区」正在生效或待归位，在首页顶部呈现一目了然的状态横幅
+        // 若方案二「动态伴随时区」正在生效或待归位（含杀后台/重启残留态），在首页顶部呈现一目了然的状态横幅
         when (val comp = state.companionSession) {
-            CompanionTzSessionState.Idle -> Unit
+            CompanionTzSessionState.Idle -> {
+                if (state.hasOrphanedUsTimezone) {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.75f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.4f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = StatesideIcons.ClockTimezone,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "伴随时区待归位（当前：${state.telemetry.systemTimezoneId}）",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "检测到上次动态伴随时区尚未归位原时区（${state.userSettings.savedHomeTimezoneId}），点击右侧即可恢复",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            FilledTonalButton(
+                                onClick = onRestoreCompanionTimezoneNow,
+                                contentPadding = PaddingValues(horizontal = 11.dp, vertical = 6.dp)
+                            ) {
+                                Text("一键归位", softWrap = false, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
             is CompanionTzSessionState.Active -> {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
@@ -390,8 +431,8 @@ private fun HeroCockpitCard(
                     )
                     Text(
                         text = when {
-                            state.isEnvironmentReady && state.unconfirmedEnglishAppsCount > 0 ->
-                                "检测到 ${state.unconfirmedEnglishAppsCount} 款新增目标应用尚未写入 en-US，点击下方按钮立即同步。"
+                            state.isEnvironmentReady && state.pendingLocaleSyncCount > 0 ->
+                                "检测到 ${state.pendingLocaleSyncCount} 项应用语言变更待生效，点击下方按钮立即同步。"
                             state.isEnvironmentReady && state.hasPrivilegeChannel ->
                                 "双卡对外上报美国 (US) · 海外与 AI 应用独立运行美式英语 · 上次同步 ${state.lastAppliedFormatted}"
                             state.isEnvironmentReady && !state.hasPrivilegeChannel ->
@@ -510,8 +551,8 @@ private fun HeroCockpitCard(
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = when {
-                                    state.isEnvironmentReady && state.unconfirmedEnglishAppsCount > 0 ->
-                                        "同步新应用 (${state.unconfirmedEnglishAppsCount})"
+                                    state.isEnvironmentReady && state.pendingLocaleSyncCount > 0 ->
+                                        "同步语言变更 (${state.pendingLocaleSyncCount})"
                                     state.isEnvironmentReady -> "重新同步美境"
                                     else -> "一键开启美境"
                                 },

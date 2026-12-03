@@ -28,6 +28,7 @@ data class EnvExecutionReport(
     val overallSuccess: Boolean,
     val simOutcomes: List<SimSlotOutcome>,
     val updatedEnglishPackages: List<String>,
+    val resetDefaultPackages: List<String> = emptyList(),
     val summaryText: String,
     val errorMessage: String = ""
 ) {
@@ -37,6 +38,7 @@ data class EnvExecutionReport(
         put("summaryText", summaryText)
         put("errorMessage", errorMessage)
         put("updatedEnglishPackages", JSONArray(updatedEnglishPackages))
+        put("resetDefaultPackages", JSONArray(resetDefaultPackages))
         put("simOutcomes", JSONArray().apply {
             simOutcomes.forEach { s ->
                 put(JSONObject().apply {
@@ -58,6 +60,10 @@ data class EnvExecutionReport(
             val pkgsJson = obj.optJSONArray("updatedEnglishPackages") ?: JSONArray()
             val pkgs = buildList {
                 for (i in 0 until pkgsJson.length()) add(pkgsJson.getString(i))
+            }
+            val resetJson = obj.optJSONArray("resetDefaultPackages") ?: JSONArray()
+            val resetPkgs = buildList {
+                for (i in 0 until resetJson.length()) add(resetJson.getString(i))
             }
             val simsJson = obj.optJSONArray("simOutcomes") ?: JSONArray()
             val sims = buildList {
@@ -81,6 +87,7 @@ data class EnvExecutionReport(
                 overallSuccess = obj.optBoolean("overallSuccess"),
                 simOutcomes = sims,
                 updatedEnglishPackages = pkgs,
+                resetDefaultPackages = resetPkgs,
                 summaryText = obj.optString("summaryText"),
                 errorMessage = obj.optString("errorMessage")
             )

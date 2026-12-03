@@ -19,7 +19,8 @@ import org.junit.Test
 class StatesidePresetsTest {
 
     @Test
-    fun allFourCoreAppsAreEnabledByDefault() {
+    fun allSixCoreAppsAreEnabledByDefault() {
+        assertEquals(6, CoreSuiteApp.entries.size)
         val targets = StatesideDefaults.buildTargetEnglishPackages(
             disabledSuiteIds = emptySet(),
             extraPackages = emptySet()
@@ -28,20 +29,31 @@ class StatesidePresetsTest {
         assertTrue(targets.contains("com.zhiliaoapp.musically.go"))
         assertTrue(targets.contains("com.twitter.android"))
         assertTrue(targets.contains("com.anthropic.claude"))
+        assertTrue(targets.contains("com.anthropic.aibo"))
         assertTrue(targets.contains("com.openai.chatgpt"))
+        assertTrue(targets.contains("com.facebook.aura"))
     }
 
     @Test
-    fun disablingOneCoreAppKeepsOthersActiveAndSanitizesShellChars() {
+    fun disablingCoreAppIsNotOverriddenByLegacyExtraListAndSanitizesShellChars() {
         val targets = StatesideDefaults.buildTargetEnglishPackages(
-            disabledSuiteIds = setOf(CoreSuiteApp.X_TWITTER.id),
-            extraPackages = setOf("com.reddit.frontpage", "bad;rm -rf")
+            disabledSuiteIds = setOf(CoreSuiteApp.X_TWITTER.id, CoreSuiteApp.MUSE.id),
+            extraPackages = setOf(
+                "com.facebook.aura", // 旧版遗留在扩展列表中的内置包名应自动忽略，尊重核心开关关闭态
+                "com.reddit.frontpage",
+                "bad;rm -rf"
+            )
         )
         assertFalse(targets.contains("com.twitter.android"))
+        assertFalse(targets.contains("com.facebook.aura"))
         assertTrue(targets.contains("com.anthropic.claude"))
+        assertTrue(targets.contains("com.anthropic.aibo"))
         assertTrue(targets.contains("com.openai.chatgpt"))
         assertTrue(targets.contains("com.reddit.frontpage"))
         assertFalse(targets.contains("bad;rm -rf"))
+
+        assertTrue(StatesideDefaults.isValidTimezoneId("America/Los_Angeles"))
+        assertFalse(StatesideDefaults.isValidTimezoneId("America/Los_Angeles'; reboot #"))
     }
 
     @Test
@@ -101,6 +113,16 @@ class StatesidePresetsTest {
         assertNotNull(ipPortAndCode)
         assertEquals(41234, ipPortAndCode!!.port)
         assertEquals("908172", ipPortAndCode.sixDigitCode)
+
+        val leadingZeroCodeFirst = PairingInputParser.parse("045123 38941", fallbackPort = 0)
+        assertNotNull(leadingZeroCodeFirst)
+        assertEquals(38941, leadingZeroCodeFirst!!.port)
+        assertEquals("045123", leadingZeroCodeFirst.sixDigitCode)
+
+        val ipv6PortAndCode = PairingInputParser.parse("[fe80::1%wlan0]:44775 019283", fallbackPort = 0)
+        assertNotNull(ipv6PortAndCode)
+        assertEquals(44775, ipv6PortAndCode!!.port)
+        assertEquals("019283", ipv6PortAndCode.sixDigitCode)
 
         assertNull(PairingInputParser.parse("12345", fallbackPort = 39812))
         assertNull(PairingInputParser.parse("123456", fallbackPort = 0))

@@ -27,8 +27,8 @@ android {
         applicationId = "app.stateside.env"
         minSdk = 34
         targetSdk = 36
-        versionCode = 140
-        versionName = "1.4.0"
+        versionCode = 150
+        versionName = "1.5.0"
     }
 
     signingConfigs {

@@ -11,6 +11,7 @@ import app.stateside.env.model.UsCarrierPreset
 import app.stateside.env.privileged.EnvExecutionReport
 import app.stateside.env.privileged.PrivilegedAction
 import app.stateside.env.privileged.PrivilegedResultBus
+import app.stateside.env.privileged.StatesideEnvInstrumentation
 import io.github.muntashirakon.adb.AbsAdbConnectionManager
 import io.github.muntashirakon.adb.AdbAuthenticationFailedException
 import io.github.muntashirakon.adb.AdbPairingRequiredException
@@ -311,10 +312,15 @@ class LocalAdbManager private constructor(context: Context) : AbsAdbConnectionMa
 
                 val packagesToProcess = when {
                     action == PrivilegedAction.SWITCH_US_TIMEZONE ||
-                        action == PrivilegedAction.RESTORE_HOME_TIMEZONE -> ""
-                    targetPackagesOverride != null -> targetPackagesOverride.joinToString(",")
+                        action == PrivilegedAction.RESTORE_HOME_TIMEZONE -> null
+                    targetPackagesOverride != null -> targetPackagesOverride
+                        .map { it.trim() }
+                        .filter { StatesideDefaults.isValidPackageName(it) }
+                        .distinct()
+                        .joinToString(",")
+                        .ifEmpty { StatesideEnvInstrumentation.TOKEN_EMPTY_TARGET_PKGS }
                     action == PrivilegedAction.RESTORE_CN_DEFAULT -> {
-                        // 恢复默认时将内置四大应用及用户曾勾选的全部扩展应用一并还原为跟随系统中文
+                        // 恢复默认时将内置六大核心应用及用户曾勾选的全部扩展应用一并还原为跟随系统中文
                         (CoreSuiteApp.ALL_BUILTIN_PACKAGES +
                             currentSettings.extraEnglishPackages +
                             currentSettings.confirmedEnglishPackages)
@@ -328,8 +334,10 @@ class LocalAdbManager private constructor(context: Context) : AbsAdbConnectionMa
                         .filter { StatesideDefaults.isValidPackageName(it) }
                         .distinct()
                         .joinToString(",")
+                        .ifEmpty { StatesideEnvInstrumentation.TOKEN_EMPTY_TARGET_PKGS }
                 }
 
+                val safeTzId = explicitTimezoneId?.trim()?.takeIf { StatesideDefaults.isValidTimezoneId(it) }
                 val pkg = appContext.packageName
                 val cmd = buildString {
                     append("pm grant ").append(pkg).append(" android.permission.PACKAGE_USAGE_STATS >/dev/null 2>&1; ")
@@ -339,10 +347,10 @@ class LocalAdbManager private constructor(context: Context) : AbsAdbConnectionMa
                     if (carrier != null) {
                         append("-e carrier_id ").append(effectiveCarrier.id).append(' ')
                     }
-                    if (!explicitTimezoneId.isNullOrBlank()) {
-                        append("-e tz_id '").append(explicitTimezoneId.trim()).append("' ")
+                    if (safeTzId != null) {
+                        append("-e tz_id '").append(safeTzId).append("' ")
                     }
-                    if (packagesToProcess.isNotEmpty()) {
+                    if (!packagesToProcess.isNullOrEmpty()) {
                         append("-e target_pkgs '").append(packagesToProcess).append("' ")
                     }
                     append("$pkg/.privileged.StatesideEnvInstrumentation")
@@ -380,7 +388,10 @@ class LocalAdbManager private constructor(context: Context) : AbsAdbConnectionMa
 
                 when (action) {
                     PrivilegedAction.APPLY_US_ENV -> {
-                        repo.recordAppliedSuccess(report.updatedEnglishPackages)
+                        repo.recordAppliedSuccess(
+                            updatedEnglishPackages = report.updatedEnglishPackages,
+                            resetDefaultPackages = report.resetDefaultPackages
+                        )
                     }
                     PrivilegedAction.RESTORE_CN_DEFAULT -> {
                         repo.recordRestoredDefault()

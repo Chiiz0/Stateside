@@ -9,6 +9,7 @@ import app.stateside.env.R
 import app.stateside.env.StatesideApp
 import app.stateside.env.adb.LocalAdbManager
 import app.stateside.env.data.UserPrefsRepository
+import app.stateside.env.model.TimezoneMode
 import app.stateside.env.privileged.PrivilegedAction
 import app.stateside.env.shortcut.AppLaunchGuardHelper
 import kotlinx.coroutines.CoroutineScope
@@ -31,7 +32,25 @@ class BootRestoreReceiver : BroadcastReceiver() {
 
         val prefs = UserPrefsRepository(context)
         val current = prefs.settings.value
+        val needsOrphanedTzCleanup = current.isTimezoneOverridden &&
+            current.timezoneMode != TimezoneMode.GLOBAL_US
+
         if (!current.autoRestoreOnBoot || !current.isStatesideDesired) {
+            if (needsOrphanedTzCleanup) {
+                val pendingTzCleanup = goAsync()
+                CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                    try {
+                        val adb = LocalAdbManager.getInstance(context)
+                        if (adb.detectRootAccess() || current.isAdbPaired) {
+                            withTimeoutOrNull(7_000L) {
+                                adb.runEnvironmentTask(PrivilegedAction.RESTORE_HOME_TIMEZONE)
+                            }
+                        }
+                    } finally {
+                        pendingTzCleanup.finish()
+                    }
+                }
+            }
             return
         }
 

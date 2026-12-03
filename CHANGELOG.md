@@ -2,6 +2,26 @@
 
 本项目遵循 [语义化版本（Semantic Versioning）](https://semver.org/lang/zh-CN/) 与 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范。
 
+## [1.5.0] - 2026-12-03
+
+### 新增能力（Added — 六大核心海外与 AI 套件开箱即用）
+- **新增内置默认勾选核心应用：Claude Duet（`com.anthropic.aibo`）与 Muse（`com.facebook.aura`）**：
+  - 核心套件由 4 款扩充至 **6 款高频海外社交与 AI 工具**（**TikTok、X、Claude、Claude Duet、ChatGPT、Muse**），安装后开箱默认锁定 `en-US` 美式英语并自动接入首页「安全快启坞」，一站式解除国内手机卡（SIM 国家码 `cn`）导致的区域限制与预览候补拦截。
+- **完善 Android 零权限 SIM 卡锁区原理与全套工程文档**：
+  - 在 `README.md`、`README_EN.md` 与 `docs/FAQ.md` 深入阐明 Android `TelephonyManager.getSimCountryIso()` 零权限区域检测机制；同步在 `SECURITY.md` 补齐 `PACKAGE_USAGE_STATS` 权限透明声明，并在 `docs/ARCHITECTURE.md` 补齐双模美区时区与还原脉冲机制解析。
+
+### 修复与加固（Fixed & Hardened — 全项目查漏补缺审查）
+- **修复应用语言开关关闭或移除后未自动还原系统中文及徽章错位的问题**：
+  1. 执行美境同步时，自动识别曾锁定为 `en-US` 但已被用户关闭开关或移除的应用，调用 `resetPackagesToSystemDefault` 无损恢复跟随手机系统中文；
+  2. 修复 `AppLocaleScreen` 核心套件卡片在关闭开关后仍显示「`en-US 已锁定`」的状态错位（现准确区分「`待还原中文`」与「`已暂停`」），主界面与底部导航角标同步感知待还原变更数；
+  3. 修复用户关闭全部应用英语开关（仅需美区电话卡环境）时，特权组件因空参回退误将内置列表重新刷回 `en-US` 的边界缺陷。
+- **新增老版本升级扩展列表自动迁移去重**：若旧版用户曾手动将 `Muse` 或 `Claude Duet` 添加进「自定义扩展应用」，升级至 v1.5.0 后自动合并至核心套件并剔除重复项，避免双倍展示、重复计数或开关失效。
+- **补齐进程被杀或意外重启后的「伴随时区待归位」自检横幅与开机兜底恢复**：当国产 ROM 杀后台或手机在动态伴随时区期间意外重启时，工作台首页与 `BootRestoreReceiver` 自动识别残留美区时区并提供一键归位与静默自愈。
+- **修复桌面守卫快捷方式 `SafeLaunchActivity` 在 `singleInstance` 下的多应用切换响应**：新增 `onNewIntent` 协程重入处理，确保未关闭旧提示卡时点击其他应用的 `US` 守卫图标也能立即精准切换目标应用。
+- **加固无线调试配对解析器与构建发布流水线**：
+  1. 修复以 `0` 开头的 6 位配对码（如 `045123`）在反序输入时可能被误判为端口号的边界情况，并新增 IPv6 `[...]:port` 粘贴解析支持与 `tz_id` 参数字符白名单校验；
+  2. `.github/workflows/release.yml` 新增可选 GitHub Secrets 持久化签名证书恢复步骤，兼顾零配置构建与跨版本同签名无缝覆盖升级。
+
 ## [1.4.0] - 2026-11-21
 
 ### 新增能力（Added — 双模美区时区引擎：全局同步 + 单应用随开随切）

@@ -18,7 +18,9 @@
 
 ## 为什么做「美境（Stateside）」？
 
-在国内国产中文手机上使用 **TikTok、X (Twitter)、Claude、ChatGPT** 等海外社交与 AI 工具时，以往往往需要同时折腾 **3 款独立极客工具**（`Shizuku` + `Simlet / Nrfr` + `Per-App Language`），不仅授权链路割裂，且自 **Android 15 QPR / Android 16（CVE-2025-48617 安全补丁）** 起，Google 在系统电话框架中硬性封锁了 `shell` UID 调用 `CarrierConfigManager.overrideConfig`，导致传统基于 Shizuku Shell 的改卡工具直接抛出 `SecurityException: overrideConfig cannot be invoked by shell` 失效。
+在 Android 系统中，第三方应用调用 `TelephonyManager.getSimCountryIso()` 等接口读取手机卡国家码**无需申请任何运行时权限**。因此，**TikTok、Muse、Claude、Claude Duet、ChatGPT、X (Twitter)** 等众多海外社交与新兴 AI 应用在安卓端均会将 **SIM 卡归属地**作为核心区域检测依据——只要手机插着国内运营商实体卡（上报 `cn`），哪怕已连接海外网络环境，依然会频繁触发锁区拦截（如 *"isn't available in your country or region"* 或美区预览限制），迫使用户拔卡或额外购置境外漫游卡。
+
+以往若想在国内中文手机上免拔卡解决这一问题，往往需要同时折腾 **3 款独立极客工具**（`Shizuku` + `Simlet / Nrfr` + `Per-App Language`），不仅授权链路割裂，且自 **Android 15 QPR / Android 16（CVE-2025-48617 安全补丁）** 起，Google 在系统电话框架中硬性封锁了 `shell` UID 调用 `CarrierConfigManager.overrideConfig`，导致传统基于 Shizuku Shell 的改卡工具直接抛出 `SecurityException: overrideConfig cannot be invoked by shell` 失效。
 
 **美境（Stateside）** 将整套能力浓缩为普通用户**点一下就能用**的单个零依赖应用：
 
@@ -44,8 +46,8 @@
     <td width="66%" valign="top">
       <h3>五大开箱即用能力</h3>
       <ol>
-        <li><b>四大核心应用默认勾选 + 自由扩展</b>：开箱自动纳管 <b>TikTok</b>（含全球版/亚太版/Lite）、<b>X</b>、<b>Claude</b>、<b>ChatGPT</b>，支持从应用抽屉自由添加任意其他应用；跨空间比对语言变更，未变更时绝不强停打断 AI 对话。</li>
-        <li><b>完全自包含无线调试 + Root 双通道</b>：内置本机 <code>127.0.0.1</code> TLS 1.3 + SPAKE2 配对客户端；已 Root（Magisk / KernelSU / APatch）机型自动走免配对直通快车道。</li>
+        <li><b>六大核心应用开箱即用 + 全局破解 SIM 卡锁区</b>：开箱默认纳管 <b>TikTok</b>（含全球版/亚太版/Lite）、<b>X</b>、<b>Claude</b>、<b>Claude Duet</b>、<b>ChatGPT</b>、<b>Muse</b> 六大高频工具锁定 <code>en-US</code>（同时支持自由扩展任意其他应用），且美区电话卡环境对全机所有读取 SIM 归属地的应用<b>全局即时生效</b>；跨空间比对语言变更，未变更时绝不强停打断 AI 对话。</li>
+        <li><b>双模美区时区引擎 + 完全自包含无线调试 / Root 通道</b>：支持「保持原时区」、「全局美区时区」与单应用「随开随切 · 退出约 4 秒自动归位」动态伴随时区；内置本机 <code>127.0.0.1</code> TLS 1.3 + SPAKE2 配对客户端，Root（Magisk / KernelSU / APatch）机型免配对直通。</li>
         <li><b>国产 ROM 精准向导与自动定位</b>：自动识别澎湃 HyperOS、ColorOS、OriginOS、MagicOS、One UI，一键跳转并高亮滚动至「无线调试」条目。</li>
         <li><b>安全快启坞 + 桌面防漏改守卫图标</b>：支持生成带目标应用真实图标与 <code>US</code> 盾牌角标的桌面快捷方式——美区生效时 0.1 秒无感直达；重启回落时当场拦截并 2 秒自动恢复美境后再放行。</li>
         <li><b>两步干净还原国内默认</b>：基于硬件 MCC/MNC（移动/联通/电信/广电/港澳台）先覆盖回真实运营商名再清空覆盖层，即刻恢复原卡与系统中文。</li>
@@ -58,7 +60,7 @@
 
 ## 1 分钟首次激活上手
 
-1. 前往 [Releases 页面](https://github.com/Chiiz0/Stateside/releases) 下载最新 `Stateside-v1.4.0-release.apk` 安装并打开，点击顶部提示授予**电话状态、通知与本地网络权限**。
+1. 前往 [Releases 页面](https://github.com/Chiiz0/Stateside/releases) 下载最新 `Stateside-v1.5.0-release.apk` 安装并打开，点击顶部提示授予**电话状态、通知与本地网络权限**。
 2. 点击主界面 **「开始 1 分钟首次激活」**：
    - 先按向导红框提示开启当前品牌唯一必开的附加开关（见下表）；
    - 点击 **「启动配对雷达并跳转『无线调试』」**，打开「无线调试」（勾选*始终允许在此网络上调试*），点开 **「使用配对码配对设备」**。
@@ -86,7 +88,7 @@ flowchart LR
     INST["StatesideEnvInstrumentation<br/>(am instrument -w --no-restart)"]
     UIA["UiAutomation<br/>adoptShellPermissionIdentity()"]
     SIM["SimRegionOverrideEngine<br/>CarrierConfigManager.overrideConfig<br/>(US · T-Mobile / AT&T / Verizon)"]
-    LOC["AppEnglishLocaleEngine<br/>ILocaleManager / LocaleManager<br/>(TikTok / X / Claude / ChatGPT -> en-US)"]
+    LOC["AppEnglishLocaleEngine & TimezoneOverrideEngine<br/>ILocaleManager + AlarmManager<br/>(TikTok / X / Claude / Duet / ChatGPT / Muse -> en-US)"]
 
     UI -->|"本机回环指令"| ADB
     ADB -->|"同进程免重启挂载"| INST
@@ -132,13 +134,14 @@ $ANDROID_HOME/build-tools/36.1.0/zipalign -c -P 16 4 app/build/outputs/apk/relea
 ```text
 app/src/main/java/app/stateside/env/
 ├── adb/          # 本机 127.0.0.1 TLS 1.3 + SPAKE2 配对服务、回环端口寻端雷达与断线重连管理
-├── privileged/   # 同进程 Instrumentation 借权入口、双卡美区覆盖引擎与多空间 en-US 语言引擎
+├── privileged/   # 同进程 Instrumentation 借权入口、双卡美区覆盖、多空间 en-US 语言与美区时区引擎
+├── timezone/     # 方案二「随开随切 · 退出即还」单应用动态伴随时区前台监测与自动归位服务
 ├── boot/         # Direct Boot 接收器与绑定 TRANSPORT_WIFI 约束的开机自愈 JobService
 ├── shortcut/     # 毫秒级环境状态核验与动态合成「真实图标 + US 角标」桌面守卫快捷方式
 ├── oem/          # 小米/OPPO/vivo/荣耀/三星机型识别、必开开关提示与「无线调试」高亮定位跳转
 ├── data/         # 基于 DeviceProtectedStorage 与 BOOT_COUNT 的会话状态存储
-├── model/        # 运营商预设、四大默认核心英语应用组、MCC/MNC 归属地字典与配对码解析器
-└── ui/           # Jetpack Compose Material 3 主工作台、首次激活向导、应用选择器与透明拦截页
+├── model/        # 运营商与美国时区预设、六大默认核心英语应用组、MCC/MNC 归属地字典与配对码解析器
+└── ui/           # Jetpack Compose Material 3 四大模块工作台、激活向导、时区工坊与环境透视抽屉
 ```
 
 ---

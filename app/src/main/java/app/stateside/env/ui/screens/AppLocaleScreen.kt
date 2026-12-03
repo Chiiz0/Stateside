@@ -108,7 +108,7 @@ fun AppLocaleScreen(
                     )
                 }
 
-                if (state.hasPrivilegeChannel && state.unconfirmedEnglishAppsCount > 0) {
+                if (state.hasPrivilegeChannel && state.pendingLocaleSyncCount > 0) {
                     Button(
                         onClick = onApplyStateside,
                         enabled = !state.isWorking,
@@ -119,16 +119,27 @@ fun AppLocaleScreen(
                     ) {
                         Icon(StatesideIcons.Bolt, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("立即同步 ${state.unconfirmedEnglishAppsCount} 款待生效应用为 en-US")
+                        Text(
+                            text = when {
+                                state.unconfirmedEnglishAppsCount > 0 && state.pendingResetEnglishAppsCount > 0 ->
+                                    "立即同步语言变更（锁定 ${state.unconfirmedEnglishAppsCount} 款 · 还原 ${state.pendingResetEnglishAppsCount} 款）"
+                                state.pendingResetEnglishAppsCount > 0 ->
+                                    "立即将 ${state.pendingResetEnglishAppsCount} 款已停用应用还原为系统中文"
+                                else ->
+                                    "立即同步 ${state.unconfirmedEnglishAppsCount} 款待生效应用为 en-US"
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
         }
 
-        // 2. 预设四大海外与 AI 核心应用套件
+        // 2. 预设六大海外与 AI 核心应用套件
         SectionGroupCard(
             title = "核心海外与 AI 套件",
-            subtitle = "开箱默认启用，支持单应用按需开启「随开随切」动态伴随时区",
+            subtitle = "开箱默认启用六大高频应用，支持单应用按需开启「随开随切」动态伴随时区",
             contentPadding = cardPadding,
             trailing = {
                 ActionMicroChip(
@@ -315,19 +326,22 @@ private fun CoreSuiteEngineCard(
                         StatusPillBadge(
                             modifier = Modifier.align(Alignment.CenterVertically),
                             text = when {
-                                installedPkg != null && item.isEnglishConfirmed -> "en-US 已锁定"
+                                installedPkg != null && item.isEnabled && item.isEnglishConfirmed -> "en-US 已锁定"
                                 installedPkg != null && item.isEnabled -> "待同步"
+                                installedPkg != null && item.isEnglishConfirmed -> "待还原中文"
                                 installedPkg != null -> "已暂停"
                                 else -> "未安装"
                             },
                             containerColor = when {
-                                installedPkg != null && item.isEnglishConfirmed -> MaterialTheme.colorScheme.secondaryContainer
+                                installedPkg != null && item.isEnabled && item.isEnglishConfirmed -> MaterialTheme.colorScheme.secondaryContainer
                                 installedPkg != null && item.isEnabled -> MaterialTheme.colorScheme.primaryContainer
+                                installedPkg != null && item.isEnglishConfirmed -> MaterialTheme.colorScheme.tertiaryContainer
                                 else -> MaterialTheme.colorScheme.surfaceVariant
                             },
                             contentColor = when {
-                                installedPkg != null && item.isEnglishConfirmed -> MaterialTheme.colorScheme.onSecondaryContainer
+                                installedPkg != null && item.isEnabled && item.isEnglishConfirmed -> MaterialTheme.colorScheme.onSecondaryContainer
                                 installedPkg != null && item.isEnabled -> MaterialTheme.colorScheme.onPrimaryContainer
+                                installedPkg != null && item.isEnglishConfirmed -> MaterialTheme.colorScheme.onTertiaryContainer
                                 else -> MaterialTheme.colorScheme.onSurfaceVariant
                             }
                         )
