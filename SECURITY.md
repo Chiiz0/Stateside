@@ -8,7 +8,7 @@
 
 | Android 权限声明 | 唯一真实用途 | 是否联网 / 外传数据 |
 | :--- | :--- | :--- |
-| `INTERNET` | **仅用于连接本机回环地址 `127.0.0.1` 的无线调试端口** | **绝不连接任何外部 IP 或域名** |
+| `INTERNET` | 日常用于连接本机回环地址 `127.0.0.1` 无线调试端口；**仅当用户在设置页主动点击「检查版本更新」时**，按需向 GitHub 官方公开 API（`api.github.com/repos/Chiiz0/Stateside/releases/latest`）发起单次版本查询 | **零后台自动联网、零设备指纹与统计上报** |
 | `ACCESS_WIFI_STATE` / `CHANGE_WIFI_MULTICAST_STATE` / `ACCESS_NETWORK_STATE` | 本机 mDNS（`_adb-tls-pairing._tcp` / `_adb-tls-connect._tcp`）端口发现与开机 Wi-Fi 就绪自愈触发 | 否 |
 | `ACCESS_LOCAL_NETWORK` | Android 17 (API 37) 本地网络保护前向兼容声明 | 否 |
 | `READ_PHONE_STATE` | 在本机界面展示卡 1 / 卡 2 物理归属地与当前对外上报的国家码（`US` / `CN`），以及桌面快捷方式启动前毫秒级防漏改核验 | 否（不读取手机号、通话记录或短信） |

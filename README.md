@@ -103,7 +103,8 @@ flowchart LR
 
 ## 隐私与安全承诺
 
-- **100% 纯本机回环通信**：Manifest 中声明的 `INTERNET` 权限**仅用于连接本机 `127.0.0.1` 回环无线调试端口**，应用内无任何外网请求域名、无任何统计 SDK、无任何遥测上报。
+- **零后台联网与零遥测承诺**：Manifest 中声明的 `INTERNET` 权限日常用于连接本机 `127.0.0.1` 回环无线调试端口，仅在您于设置页**主动点击「检查版本更新」**时按需直连 GitHub 官方公开 Releases 接口；应用内无任何第三方统计 SDK、无任何后台静默联网或遥测上报。
+- **官方固定正式签名（免卸载无缝覆盖升级）**：自 `v1.5.0` 起采用持久化正式发布证书签名，后续所有新版本均可通过应用内「检查版本更新」直接下载并覆盖安装，100% 保留已配对的无线调试密钥与个人配置。
 - **非持久化内存级改卡（零变砖风险）**：所有运营商参数均通过系统官方 `CarrierConfigManager.overrideConfig(..., persistent = false)` 在内存会话层覆盖，不触碰基带 NVRAM / EFS 分区；随时可一键两步还原，或重启手机自然复原。
 - **设备加密存储隔离**：本机无线调试配对私钥以 `0600` 权限保存在 `DeviceProtectedStorage` 的 `noBackupFilesDir` 中，禁止云端备份导出。详见 **[SECURITY.md](SECURITY.md)**。
 
@@ -141,6 +142,7 @@ app/src/main/java/app/stateside/env/
 ├── oem/          # 小米/OPPO/vivo/荣耀/三星机型识别、必开开关提示与「无线调试」高亮定位跳转
 ├── data/         # 基于 DeviceProtectedStorage 与 BOOT_COUNT 的会话状态存储
 ├── model/        # 运营商与美国时区预设、六大默认核心英语应用组、MCC/MNC 归属地字典与配对码解析器
+├── update/       # 纯按需触发的 GitHub Releases 版本检查、语义化版本比对与 SHA-256 解析器
 └── ui/           # Jetpack Compose Material 3 四大模块工作台、激活向导、时区工坊与环境透视抽屉
 ```
 

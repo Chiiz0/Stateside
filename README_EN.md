@@ -46,7 +46,8 @@ On Android, any app can read the physical SIM card's country code (`TelephonyMan
 
 ## Privacy & Security
 
-- **Strictly Localhost (`127.0.0.1`)**: `INTERNET` permission is used exclusively to communicate with the on-device `adbd` loopback socket. Zero external servers, zero analytics, zero telemetry.
+- **Zero Background Networking & Zero Telemetry**: `INTERNET` permission is used for the on-device `127.0.0.1` `adbd` loopback socket, and **only when you explicitly tap "Check for Updates"** does it query GitHub's official `releases/latest` endpoint. Zero analytics SDKs, zero background requests, zero telemetry.
+- **Consistent Official Release Signature**: Starting with `v1.5.0`, all GitHub Releases are signed with a persistent formal release certificate—allowing future updates to install seamlessly in-place without uninstalling or re-pairing Wireless ADB.
 - **Memory-Only Non-Persistent SIM Override**: Uses `CarrierConfigManager.overrideConfig(subId, bundle, false)`—never modifies baseband NVRAM/EFS partitions. Rebooting naturally resets SIM state. See [SECURITY.md](SECURITY.md).
 
 ---

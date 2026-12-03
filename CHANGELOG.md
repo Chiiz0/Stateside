@@ -4,11 +4,16 @@
 
 ## [1.5.0] - 2026-12-03
 
-### 新增能力（Added — 六大核心海外与 AI 套件开箱即用）
+### 新增能力（Added — 六大核心套件开箱即用 + 应用内检查更新 + 固定正式签名）
 - **新增内置默认勾选核心应用：Claude Duet（`com.anthropic.aibo`）与 Muse（`com.facebook.aura`）**：
   - 核心套件由 4 款扩充至 **6 款高频海外社交与 AI 工具**（**TikTok、X、Claude、Claude Duet、ChatGPT、Muse**），安装后开箱默认锁定 `en-US` 美式英语并自动接入首页「安全快启坞」，一站式解除国内手机卡（SIM 国家码 `cn`）导致的区域限制与预览候补拦截。
+- **新增纯按需「版本检查与升级中心」（`AppUpdateChecker` + `UpdateCheckSheet`）**：
+  - 在「设置与关于」页新增 **「检查版本更新」** 入口（零后台自动轮询、零遥测上报，仅在主动点击时直连 GitHub 官方 Releases 接口）；
+  - 支持语义化版本对比、内置展示新版更新日志、安装包体积与 SHA-256 校验值复制，并提供一键直链下载新版 APK 覆盖安装。
+- **启用永久固定正式发布签名证书（解决跨版本覆盖安装签名冲突）**：
+  - 配置 30 年有效期正式发布证书（`CN=Stateside Open Source`）并同步接入 GitHub Actions 自动化发布流水线，彻底告别此前 CI 临时 Debug 证书导致的 `签名不一致 / 安装冲突` 问题；自 v1.5.0 起后续所有版本均支持免卸载直接覆盖升级（完整保留无线调试配对密钥与个性化设置）。
 - **完善 Android 零权限 SIM 卡锁区原理与全套工程文档**：
-  - 在 `README.md`、`README_EN.md` 与 `docs/FAQ.md` 深入阐明 Android `TelephonyManager.getSimCountryIso()` 零权限区域检测机制；同步在 `SECURITY.md` 补齐 `PACKAGE_USAGE_STATS` 权限透明声明，并在 `docs/ARCHITECTURE.md` 补齐双模美区时区与还原脉冲机制解析。
+  - 在 `README.md`、`README_EN.md` 与 `docs/FAQ.md` 深入阐明 Android `TelephonyManager.getSimCountryIso()` 零权限区域检测机制；同步在 `SECURITY.md` 补齐权限透明声明，并在 `docs/ARCHITECTURE.md` 补齐双模美区时区与还原脉冲机制解析。
 
 ### 修复与加固（Fixed & Hardened — 全项目查漏补缺审查）
 - **修复应用语言开关关闭或移除后未自动还原系统中文及徽章错位的问题**：

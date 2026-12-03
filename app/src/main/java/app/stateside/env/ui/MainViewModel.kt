@@ -32,6 +32,8 @@ import app.stateside.env.privileged.TimezoneOverrideEngine
 import app.stateside.env.shortcut.AppLaunchGuardHelper
 import app.stateside.env.timezone.CompanionTzSessionState
 import app.stateside.env.timezone.CompanionTimezoneService
+import app.stateside.env.update.AppUpdateChecker
+import app.stateside.env.update.UpdateCheckUiState
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -115,11 +117,14 @@ data class MainUiState(
     val pairingPhase: PairingUiPhase = PairingUiPhase.Idle,
     val companionSession: CompanionTzSessionState = CompanionTzSessionState.Idle,
     val selectableApps: List<SelectableAppItem> = emptyList(),
+    val updateCheckState: UpdateCheckUiState = UpdateCheckUiState.Idle,
     val isWorking: Boolean = false,
     val workingMessage: String = "",
     val toastBanner: String? = null,
     val errorDetail: String? = null
 ) {
+    val hasAppUpdateAvailable: Boolean
+        get() = updateCheckState is UpdateCheckUiState.UpdateAvailable
     val hasAllRecommendedPermissions: Boolean
         get() = hasPhonePermission && hasNotificationPermission && hasLocalNetworkPermission
 
@@ -240,6 +245,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val installedSuiteMap: Map<CoreSuiteApp, String?> = emptyMap(),
         val extraLabelsMap: Map<String, Pair<String, Boolean>> = emptyMap(),
         val selectableApps: List<SelectableAppItem> = emptyList(),
+        val updateState: UpdateCheckUiState = UpdateCheckUiState.Idle,
         val isWorking: Boolean = false,
         val workingMessage: String = "",
         val toastBanner: String? = null,
@@ -290,6 +296,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             pairingPhase = phase,
             companionSession = compSession,
             selectableApps = local.selectableApps,
+            updateCheckState = local.updateState,
             isWorking = local.isWorking,
             workingMessage = local.workingMessage,
             toastBanner = local.toastBanner,
@@ -881,6 +888,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun notifyBanner(message: String) {
         internal.update { it.copy(toastBanner = message) }
+    }
+
+    fun checkForUpdates() {
+        if (internal.value.updateState is UpdateCheckUiState.Checking) return
+        viewModelScope.launch {
+            internal.update { it.copy(updateState = UpdateCheckUiState.Checking) }
+            val result = AppUpdateChecker.checkLatestRelease(BuildConfig.VERSION_NAME)
+            val nextState = result.fold(
+                onSuccess = { info ->
+                    if (info.hasUpdate) {
+                        UpdateCheckUiState.UpdateAvailable(info)
+                    } else {
+                        UpdateCheckUiState.UpToDate(info)
+                    }
+                },
+                onFailure = { err ->
+                    UpdateCheckUiState.Failed(
+                        err.message ?: "无法连接到 GitHub，请检查网络环境或稍后重试"
+                    )
+                }
+            )
+            internal.update { it.copy(updateState = nextState) }
+        }
     }
 
     fun buildDiagnosticSummary(): String {

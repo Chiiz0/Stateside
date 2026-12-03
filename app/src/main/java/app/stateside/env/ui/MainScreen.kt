@@ -73,6 +73,7 @@ import app.stateside.env.ui.screens.EnvironmentInspectorSheet
 import app.stateside.env.ui.screens.SettingsScreen
 import app.stateside.env.ui.screens.SimStudioScreen
 import app.stateside.env.ui.screens.TimezoneStudioSheet
+import app.stateside.env.ui.screens.UpdateCheckSheet
 
 enum class StatesideTab(
     val label: String,
@@ -134,6 +135,7 @@ fun MainScreen(
     onOpenAppPicker: () -> Unit,
     onToggleExtraPkg: (String) -> Unit,
     onPinShortcutForApp: (String, String) -> Unit,
+    onCheckForUpdates: () -> Unit,
     onBuildDiagnostics: () -> String,
     onNotifyBanner: (String) -> Unit,
     onClearMessages: () -> Unit
@@ -146,6 +148,7 @@ fun MainScreen(
     var showAppPicker by rememberSaveable { mutableStateOf(false) }
     var showTimezoneStudio by rememberSaveable { mutableStateOf(false) }
     var showInspector by rememberSaveable { mutableStateOf(false) }
+    var showUpdateSheet by rememberSaveable { mutableStateOf(false) }
     var showRestoreConfirm by rememberSaveable { mutableStateOf(false) }
 
     // 子页按系统返回键优雅回到工作台首页
@@ -236,7 +239,8 @@ fun MainScreen(
                                     icon = {
                                         TabBadgeIcon(
                                             tab = tab,
-                                            pendingCount = state.pendingLocaleSyncCount
+                                            pendingCount = state.pendingLocaleSyncCount,
+                                            hasUpdateAvailable = state.hasAppUpdateAvailable
                                         )
                                     },
                                     label = {
@@ -273,7 +277,8 @@ fun MainScreen(
                                 icon = {
                                     TabBadgeIcon(
                                         tab = tab,
-                                        pendingCount = state.unconfirmedEnglishAppsCount
+                                        pendingCount = state.pendingLocaleSyncCount,
+                                        hasUpdateAvailable = state.hasAppUpdateAvailable
                                     )
                                 },
                                 label = { Text(tab.label, maxLines = 1) }
@@ -363,6 +368,10 @@ fun MainScreen(
                                         onToggleDynamicColor = onToggleDynamicColor,
                                         onSaveManualPort = onSaveManualPort,
                                         onResetPairingState = onResetPairingState,
+                                        onOpenUpdateChecker = {
+                                            showUpdateSheet = true
+                                            onCheckForUpdates()
+                                        },
                                         onBuildDiagnostics = onBuildDiagnostics,
                                         onNotifyBanner = onNotifyBanner
                                     )
@@ -424,6 +433,15 @@ fun MainScreen(
             onBuildDiagnostics = onBuildDiagnostics,
             onCopiedNotice = onNotifyBanner,
             onDismiss = { showInspector = false }
+        )
+    }
+
+    if (showUpdateSheet) {
+        UpdateCheckSheet(
+            updateState = state.updateCheckState,
+            onRetryCheck = onCheckForUpdates,
+            onCopiedNotice = onNotifyBanner,
+            onDismiss = { showUpdateSheet = false }
         )
     }
 
@@ -497,13 +515,20 @@ fun MainScreen(
 @Composable
 private fun TabBadgeIcon(
     tab: StatesideTab,
-    pendingCount: Int
+    pendingCount: Int,
+    hasUpdateAvailable: Boolean
 ) {
     if (tab == StatesideTab.APP_ENGINE && pendingCount > 0) {
         BadgedBox(
             badge = {
                 Badge { Text(pendingCount.toString()) }
             }
+        ) {
+            Icon(imageVector = tab.icon, contentDescription = tab.label)
+        }
+    } else if (tab == StatesideTab.SETTINGS && hasUpdateAvailable) {
+        BadgedBox(
+            badge = { Badge() }
         ) {
             Icon(imageVector = tab.icon, contentDescription = tab.label)
         }

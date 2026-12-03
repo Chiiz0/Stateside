@@ -9,6 +9,7 @@ import app.stateside.env.model.StatesideDefaults
 import app.stateside.env.model.TimezoneMode
 import app.stateside.env.model.UsCarrierPreset
 import app.stateside.env.model.UsTimezonePreset
+import app.stateside.env.update.AppUpdateChecker
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -169,6 +170,52 @@ class StatesidePresetsTest {
                 allSimsUsSpoofed = false,
                 currentBootCount = 13
             )
+        )
+    }
+
+    @Test
+    fun semverComparisonAndReleaseJsonParsingWorkAccurately() {
+        assertFalse(AppUpdateChecker.isNewerVersion("v1.5.0", "1.5.0"))
+        assertFalse(AppUpdateChecker.isNewerVersion("v1.4.0", "1.5.0"))
+        assertTrue(AppUpdateChecker.isNewerVersion("v1.5.1", "1.5.0"))
+        assertTrue(AppUpdateChecker.isNewerVersion("v1.6.0", "1.5.0"))
+        assertTrue(AppUpdateChecker.isNewerVersion("2.0.0", "1.5.9"))
+        assertFalse(AppUpdateChecker.isNewerVersion("v1.5.0-rc1", "1.5.0"))
+        assertTrue(AppUpdateChecker.isNewerVersion("v1.5.0", "1.5.0-rc1"))
+        assertTrue(AppUpdateChecker.isNewerVersion("v1.6.0-beta1", "1.5.0"))
+
+        val sampleJson = """
+            {
+              "tag_name": "v1.6.0",
+              "name": "Stateside 美境 v1.6.0",
+              "body": "## 新增特性\n- 支持一键检查版本更新",
+              "published_at": "2026-12-10T08:00:00Z",
+              "html_url": "https://github.com/Chiiz0/Stateside/releases/tag/v1.6.0",
+              "assets": [
+                {
+                  "name": "SHA256SUMS.txt",
+                  "size": 95,
+                  "browser_download_url": "https://github.com/Chiiz0/Stateside/releases/download/v1.6.0/SHA256SUMS.txt"
+                },
+                {
+                  "name": "Stateside-v1.6.0-release.apk",
+                  "size": 4718592,
+                  "digest": "sha256:abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+                  "browser_download_url": "https://github.com/Chiiz0/Stateside/releases/download/v1.6.0/Stateside-v1.6.0-release.apk"
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val parsed = AppUpdateChecker.parseReleaseJson(sampleJson, currentVersionName = "1.5.0")
+        assertTrue(parsed.hasUpdate)
+        assertEquals("v1.6.0", parsed.tagName)
+        assertEquals("2026-12-10", parsed.publishedDate)
+        assertEquals("Stateside-v1.6.0-release.apk", parsed.apkFileName)
+        assertEquals("4.5 MB", parsed.formattedSize)
+        assertEquals(
+            "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+            parsed.apkSha256
         )
     }
 }

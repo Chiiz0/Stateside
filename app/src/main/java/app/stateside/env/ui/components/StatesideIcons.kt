@@ -477,4 +477,33 @@ object StatesideIcons {
             }
         }.build()
     }
+
+    val CloudDownload: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "CloudDownload",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(12f, 4f)
+                verticalLineTo(14.5f)
+                moveTo(8f, 10.8f)
+                lineTo(12f, 14.8f)
+                lineTo(16f, 10.8f)
+                moveTo(5f, 17.5f)
+                verticalLineTo(18.5f)
+                quadTo(5f, 20f, 6.5f, 20f)
+                horizontalLineTo(17.5f)
+                quadTo(19f, 20f, 19f, 18.5f)
+                verticalLineTo(17.5f)
+            }
+        }.build()
+    }
 }

@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- 仅用于 127.0.0.1 本机无线调试回环连接，无任何外网请求或统计上报 -->
+    <!-- 日常用于 127.0.0.1 本机无线调试回环连接，仅在用户主动点击「检查版本更新」时查询 GitHub 官方 Releases（零后台联网与遥测） -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />

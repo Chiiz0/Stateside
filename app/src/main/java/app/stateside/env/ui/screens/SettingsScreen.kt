@@ -55,6 +55,7 @@ import app.stateside.env.ui.components.SettingsSwitchRow
 import app.stateside.env.ui.components.StatesideBrandEmblem
 import app.stateside.env.ui.components.StatesideIcons
 import app.stateside.env.ui.components.StatusPillBadge
+import app.stateside.env.update.UpdateCheckUiState
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -72,6 +73,7 @@ fun SettingsScreen(
     onToggleDynamicColor: (Boolean) -> Unit,
     onSaveManualPort: (String) -> Unit,
     onResetPairingState: () -> Unit,
+    onOpenUpdateChecker: () -> Unit,
     onBuildDiagnostics: () -> String,
     onNotifyBanner: (String) -> Unit
 ) {
@@ -355,12 +357,12 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     StatusPillBadge(
-                        text = "127.0.0.1 纯本机回环",
+                        text = "127.0.0.1 本机特权回环",
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     StatusPillBadge(
-                        text = "零外网请求",
+                        text = "零后台遥测",
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -370,6 +372,38 @@ fun SettingsScreen(
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                SettingsActionRow(
+                    icon = StatesideIcons.CloudDownload,
+                    title = "检查版本更新",
+                    subtitle = when (val us = state.updateCheckState) {
+                        UpdateCheckUiState.Idle -> "当前 v${BuildConfig.VERSION_NAME} · 点击连接 GitHub 官方源检查新版本"
+                        UpdateCheckUiState.Checking -> "正在查询 GitHub Releases 最新版本…"
+                        is UpdateCheckUiState.UpToDate -> "当前已是最新版本 (${us.latestInfo.tagName}) · 点击查看版本说明"
+                        is UpdateCheckUiState.UpdateAvailable -> "发现新版本 ${us.latestInfo.tagName}（${us.latestInfo.formattedSize}）· 点击查看日志并下载"
+                        is UpdateCheckUiState.Failed -> "上次检查未完成 · 点击重试或打开网页端"
+                    },
+                    badgeText = when (val us = state.updateCheckState) {
+                        UpdateCheckUiState.Idle -> "检查更新"
+                        UpdateCheckUiState.Checking -> "查询中"
+                        is UpdateCheckUiState.UpToDate -> "已是最新"
+                        is UpdateCheckUiState.UpdateAvailable -> "有新版 ${us.latestInfo.tagName}"
+                        is UpdateCheckUiState.Failed -> "重试"
+                    },
+                    badgeContainerColor = when (state.updateCheckState) {
+                        is UpdateCheckUiState.UpdateAvailable -> MaterialTheme.colorScheme.primaryContainer
+                        is UpdateCheckUiState.UpToDate -> MaterialTheme.colorScheme.secondaryContainer
+                        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                    badgeContentColor = when (state.updateCheckState) {
+                        is UpdateCheckUiState.UpdateAvailable -> MaterialTheme.colorScheme.onPrimaryContainer
+                        is UpdateCheckUiState.UpToDate -> MaterialTheme.colorScheme.onSecondaryContainer
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    onClick = onOpenUpdateChecker
+                )
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 

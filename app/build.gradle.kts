@@ -120,4 +120,5 @@ dependencies {
     implementation(libs.hiddenapibypass)
 
     testImplementation(libs.junit)
+    testImplementation(libs.org.json)
 }

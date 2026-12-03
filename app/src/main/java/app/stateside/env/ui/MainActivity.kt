@@ -71,6 +71,7 @@ class MainActivity : ComponentActivity() {
                     onOpenAppPicker = viewModel::loadSelectableUserAppsIfNeeded,
                     onToggleExtraPkg = viewModel::toggleExtraEnglishPackage,
                     onPinShortcutForApp = viewModel::requestPinShortcutForApp,
+                    onCheckForUpdates = viewModel::checkForUpdates,
                     onBuildDiagnostics = viewModel::buildDiagnosticSummary,
                     onNotifyBanner = viewModel::notifyBanner,
                     onClearMessages = viewModel::clearMessages
